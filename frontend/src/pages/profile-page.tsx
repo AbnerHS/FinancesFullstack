@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button.tsx"
 import { FormError } from "@/components/ui/form-error.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
+import { ApiTokensPanel } from "@/features/account/api-tokens-panel.tsx"
 import { useProfileSettings } from "@/features/finance/hooks.ts"
 
 export function ProfilePage() {
@@ -151,6 +152,8 @@ export function ProfilePage() {
           </form>
         )}
       </section>
+
+      <ApiTokensPanel />
     </div>
   )
 }

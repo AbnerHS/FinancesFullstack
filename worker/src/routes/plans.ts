@@ -19,6 +19,7 @@ import * as cards from "../services/cards.ts"
 import * as forecasts from "../services/forecasts.ts"
 import * as shopping from "../services/shopping.ts"
 import * as invoices from "../services/invoices.ts"
+import * as overview from "../services/overview.ts"
 import * as plans from "../services/plans.ts"
 import * as subscriptions from "../services/subscriptions.ts"
 import * as transactions from "../services/transactions.ts"
@@ -207,6 +208,12 @@ export const planRoutes = new Hono<AppEnv>()
   .post("/:id/shopping-items/check-all", validate("json", setAllShoppingItemsSchema), async (c) => {
     const list = await shopping.setAll(c.var.db, c.var.user, c.req.param("id"), c.req.valid("json").checked)
     return c.json(collection("shoppingItems", list, `/api/plans/${c.req.param("id")}/shopping-items`))
+  })
+  // Resumo do mês numa resposta só (widget do desktop). Sem `month`, o mês atual.
+  .get("/:id/overview", async (c) => {
+    const month = c.req.query("month") || currentYearMonth()
+    if (!isYearMonth(month)) throw badRequest("Parâmetro 'month' inválido (use AAAA-MM)")
+    return c.json(await overview.monthOverview(c.var.db, c.var.user, c.req.param("id"), month))
   })
   .get("/:id/summary", async (c) =>
     c.json(await transactions.summary(c.var.db, c.var.user, c.req.param("id"), parseDateRange(c.req.query()))),
