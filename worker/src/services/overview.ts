@@ -119,6 +119,7 @@ export async function monthOverview(db: Database, user: User, planId: string, mo
       type: t.type,
       referenceDate: t.referenceDate,
       category: t.category?.name ?? null,
+      categoryId: t.category?.id ?? null,
     }))
 
   return {
