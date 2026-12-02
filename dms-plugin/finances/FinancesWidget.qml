@@ -191,6 +191,30 @@ PluginComponent {
         });
     }
 
+    /** Edita um lançamento. Só manda o que o formulário mostra; status e vencimento ficam. */
+    function updateTransaction(id, input, done) {
+        saving = true;
+        request("PATCH", "/transactions/" + id, {
+            description: input.description,
+            amount: input.amount,
+            type: input.type,
+            referenceDate: input.referenceDate,
+            category: input.categoryId ? {
+                id: input.categoryId
+            } : null
+        }, err => {
+            saving = false;
+            if (err) {
+                handleWriteError(err);
+                done(false);
+                return;
+            }
+            ToastService.showInfo("Lançamento atualizado: " + input.description + " · " + Fmt.currency(input.amount));
+            done(true);
+            loadOverview();
+        });
+    }
+
     function markBillPaid(bill) {
         const path = bill.kind === "INVOICE" ? "/credit-card-invoices/" + bill.id : "/transactions/" + bill.id;
         request("PATCH", path, {

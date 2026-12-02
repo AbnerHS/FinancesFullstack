@@ -30,6 +30,9 @@ FocusScope {
     property string formType: "EXPENSE"
     property string formCategory: ""
     property string formError: ""
+    // Id do lançamento em edição; vazio = lançar um novo.
+    property string editingId: ""
+    readonly property bool editing: editingId !== ""
 
     function defaultDateText() {
         if (!overview || widget.isCurrentMonth)
@@ -38,11 +41,30 @@ FocusScope {
     }
 
     function resetForm() {
+        editingId = "";
         descriptionField.text = "";
         amountField.text = "";
         dateField.text = defaultDateText();
         formError = "";
         descriptionField.forceActiveFocus();
+    }
+
+    /** Carrega um lançamento recente no formulário para editar. */
+    function startEdit(item) {
+        if (widget.readOnly)
+            return;
+        editingId = item.id;
+        formType = item.type;
+        const category = widget.categories.find(c => c.id === item.categoryId);
+        formCategory = category ? category.name : "";
+        descriptionField.text = item.description || "";
+        amountField.text = Number(item.amount).toFixed(2).replace(".", ",");
+        dateField.text = Fmt.brDate(item.referenceDate);
+        formError = "";
+        Qt.callLater(() => {
+            scroller.contentY = Math.max(0, scroller.contentHeight - scroller.height);
+            descriptionField.forceActiveFocus();
+        });
     }
 
     function submit() {
@@ -69,24 +91,29 @@ FocusScope {
         }
         formError = "";
         const category = widget.categories.find(c => c.name === formCategory);
-        widget.createTransaction({
+        const input = {
             description: description,
             amount: amount,
             type: formType,
             referenceDate: referenceDate,
             categoryId: category ? category.id : "",
             categoryName: ""
-        }, ok => {
+        };
+        const done = ok => {
             if (ok)
                 resetForm();
-        });
+        };
+        if (editing)
+            widget.updateTransaction(editingId, input, done);
+        else
+            widget.createTransaction(input, done);
     }
 
     Connections {
         target: popout.widget
         function onOverviewChanged() {
             // Data padrão acompanha o mês visto, a menos que o usuário já tenha digitado algo.
-            if (!dateField.inputFocused && !descriptionField.text)
+            if (!popout.editing && !dateField.inputFocused && !descriptionField.text)
                 dateField.text = popout.defaultDateText();
         }
     }
@@ -375,28 +402,57 @@ FocusScope {
                 Repeater {
                     model: popout.overview ? popout.overview.recent : []
 
-                    delegate: Item {
+                    delegate: Rectangle {
+                        id: recentRow
                         required property var modelData
+                        readonly property bool selected: popout.editingId === modelData.id
                         width: content.width
-                        height: recentText.implicitHeight + 2
+                        height: recentText.implicitHeight + Theme.spacingXS * 2
+                        radius: Theme.cornerRadius / 2
+                        color: selected ? Theme.primaryContainer : recentMouse.containsMouse && !popout.widget.readOnly ? Theme.surfaceContainerHigh : "transparent"
 
                         StyledText {
                             id: recentText
                             anchors.left: parent.left
+                            anchors.leftMargin: Theme.spacingXS
                             anchors.right: recentAmount.left
                             anchors.rightMargin: Theme.spacingS
+                            anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
-                            text: Fmt.shortDate(modelData.referenceDate) + "  " + modelData.description + (modelData.category ? "  · " + modelData.category : "")
+                            text: Fmt.shortDate(recentRow.modelData.referenceDate) + "  " + recentRow.modelData.description + (recentRow.modelData.category ? "  · " + recentRow.modelData.category : "")
                             font.pixelSize: Theme.fontSizeMedium
                             color: Theme.surfaceVariantText
                         }
 
                         StyledText {
                             id: recentAmount
-                            anchors.right: parent.right
-                            text: (modelData.type === "EXPENSE" ? "-" : "+") + Fmt.currency(modelData.amount)
+                            anchors.right: editIcon.left
+                            anchors.rightMargin: Theme.spacingXS
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: (recentRow.modelData.type === "EXPENSE" ? "-" : "+") + Fmt.currency(recentRow.modelData.amount)
                             font.pixelSize: Theme.fontSizeMedium
-                            color: modelData.type === "EXPENSE" ? Theme.error : Theme.success
+                            color: recentRow.modelData.type === "EXPENSE" ? Theme.error : Theme.success
+                        }
+
+                        DIcon {
+                            id: editIcon
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.spacingXS
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "edit"
+                            size: Theme.iconSizeSmall
+                            color: Theme.surfaceVariantText
+                            // Ocupa o espaço sempre, para o valor não pular ao passar o mouse.
+                            opacity: !popout.widget.readOnly && (recentMouse.containsMouse || recentRow.selected) ? 1 : 0
+                        }
+
+                        MouseArea {
+                            id: recentMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !popout.widget.readOnly
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: recentRow.selected ? popout.resetForm() : popout.startEdit(recentRow.modelData)
                         }
                     }
                 }
@@ -418,7 +474,7 @@ FocusScope {
                     spacing: Theme.spacingS
 
                     StyledText {
-                        text: "Lançar"
+                        text: popout.editing ? "Editar lançamento" : "Lançar"
                         font.pixelSize: Theme.fontSizeMedium
                         font.weight: Font.Medium
                         color: Theme.surfaceText
@@ -499,14 +555,26 @@ FocusScope {
                         color: Theme.error
                     }
 
-                    DButton {
+                    Row {
                         anchors.right: parent.right
+                        spacing: Theme.spacingS
                         visible: !popout.widget.readOnly
-                        text: popout.formType === "EXPENSE" ? "Lançar saída" : "Lançar entrada"
-                        iconName: "add"
-                        busy: popout.widget.saving
-                        enabled: !popout.widget.saving
-                        onClicked: popout.submit()
+
+                        DButton {
+                            visible: popout.editing
+                            text: "Cancelar"
+                            variant: "tonal"
+                            enabled: !popout.widget.saving
+                            onClicked: popout.resetForm()
+                        }
+
+                        DButton {
+                            text: popout.editing ? "Salvar" : popout.formType === "EXPENSE" ? "Lançar saída" : "Lançar entrada"
+                            iconName: popout.editing ? "check" : "add"
+                            busy: popout.widget.saving
+                            enabled: !popout.widget.saving
+                            onClicked: popout.submit()
+                        }
                     }
                 }
             }
