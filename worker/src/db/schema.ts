@@ -277,6 +277,33 @@ export const shoppingItems = sqliteTable(
   (t) => [uniqueIndex("uk_shopping_items_plan_name").on(t.planId, sql`lower(name)`)],
 )
 
+/**
+ * Tokens pessoais de acesso à API (widget do desktop, scripts). Guarda só o SHA-256 do token; o
+ * valor aparece uma vez, na criação. READ só lê; WRITE também lança e edita.
+ */
+export const apiTokenScopes = ["READ", "WRITE"] as const
+
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    // Começo do token (ex.: "fin_pat_a1b2"), para reconhecer na lista sem revelar o resto.
+    prefix: text("prefix").notNull(),
+    scope: text("scope", { enum: apiTokenScopes }).notNull(),
+    createdAt: text("created_at").notNull(),
+    lastUsedAt: text("last_used_at"),
+  },
+  (t) => [
+    index("idx_api_tokens_user").on(t.userId),
+    check("chk_api_tokens_scope", sql`${t.scope} in ('READ', 'WRITE')`),
+  ],
+)
+
 export type User = typeof users.$inferSelect
 export type FinancialPlan = typeof financialPlans.$inferSelect
 export type CreditCard = typeof creditCards.$inferSelect
@@ -286,3 +313,4 @@ export type Forecast = typeof forecasts.$inferSelect
 export type Transaction = typeof transactions.$inferSelect
 export type TransactionCategory = typeof transactionCategories.$inferSelect
 export type ShoppingItem = typeof shoppingItems.$inferSelect
+export type ApiToken = typeof apiTokens.$inferSelect
