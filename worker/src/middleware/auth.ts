@@ -42,6 +42,8 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
     c.set("user", found.user)
     c.set("apiTokenScope", found.token.scope)
     await next()
+    // Clientes leves (widgets) escondem os botões de escrita sem precisar errar uma vez.
+    c.res.headers.set("X-Token-Scope", found.token.scope)
     return
   }
 
