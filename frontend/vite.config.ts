@@ -52,9 +52,10 @@ export default defineConfig(({ mode }) => {
         manifest: false,
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest,woff2}"],
-          globIgnores: ["**/dev-login*.html"],
+          // O widget (telas de mesa) busca sempre a versão nova, sem cache nem fallback para o app.
+          globIgnores: ["**/dev-login*.html", "**/widget.html"],
           navigateFallback: "/index.html",
-          navigateFallbackDenylist: [/^\/api\//, /^\/dev-login/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/dev-login/, /^\/widget(\.html)?$/],
           cleanupOutdatedCaches: true,
         },
       }),

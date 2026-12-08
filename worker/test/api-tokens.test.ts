@@ -50,7 +50,11 @@ describe("tokens pessoais", () => {
     const { token } = await createToken(user, "READ")
     const client = withToken(user, token)
 
-    expect((await json(client.get("/users/me/plans")))._embedded.plans).toHaveLength(1)
+    const plans = await client.get("/users/me/plans")
+    expect(plans.headers.get("X-Token-Scope")).toBe("READ")
+    expect((await json(plans))._embedded.plans).toHaveLength(1)
+    // Sessão do app não recebe o cabeçalho.
+    expect((await as(user).get("/users/me/plans")).headers.get("X-Token-Scope")).toBeNull()
     const res = await client.post("/transactions", {
       planId: plan.id,
       description: "Café",

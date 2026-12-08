@@ -42,7 +42,8 @@ Mesmo contrato do backend Java (HAL com `_links`/`_embedded`, erros em ProblemDe
 | `GET /users` (todos os usuários) | removido; `/users/{id}` só para quem divide plano |
 | — | `POST /auth/logout` |
 | — | `GET /plans/{id}/overview?month=`: resumo do mês numa resposta (widget do desktop) |
-| — | `/users/me/api-tokens`: tokens pessoais `fin_pat_...` (READ/WRITE), aceitos como Bearer |
+| — | `/users/me/api-tokens`: tokens pessoais `fin_pat_...` (READ/WRITE), aceitos como Bearer; a resposta traz `X-Token-Scope` |
+| — | `/widget#token=fin_pat_...`: painel compacto para telas de mesa (PhoneBox, tablet), em `frontend/public/widget.html` |
 
 ## Desenvolvimento
 
