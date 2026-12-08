@@ -70,6 +70,15 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    build: {
+      rollupOptions: {
+        // O widget de painel (/widget) é uma segunda página, com os componentes do dashboard.
+        input: {
+          main: path.resolve(__dirname, "index.html"),
+          widget: path.resolve(__dirname, "widget.html"),
+        },
+      },
+    },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

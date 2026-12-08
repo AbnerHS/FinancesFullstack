@@ -17,6 +17,14 @@ if (apiBaseUrl.includes("ngrok-free.dev")) {
   defaultHeaders["ngrok-skip-browser-warning"] = "1"
 }
 
+// Token pessoal (`fin_pat_...`) do widget de painel (/widget): substitui a sessão do app. Com ele
+// não há refresh: um 401 quer dizer token revogado.
+let apiToken: string | null = null
+
+export function setApiToken(token: string | null) {
+  apiToken = token
+}
+
 export const http = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
@@ -24,7 +32,7 @@ export const http = axios.create({
 })
 
 http.interceptors.request.use((config) => {
-  const accessToken = useAuthStore.getState().accessToken
+  const accessToken = apiToken ?? useAuthStore.getState().accessToken
 
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`
@@ -42,7 +50,7 @@ http.interceptors.response.use(
     const statusCode = error.response?.status
 
     // A API responde 401 para token ausente/expirado (403 é acesso negado de verdade).
-    if (!originalRequest || statusCode !== 401 || originalRequest._retry) {
+    if (!originalRequest || statusCode !== 401 || originalRequest._retry || apiToken) {
       return Promise.reject(error)
     }
 

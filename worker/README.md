@@ -43,7 +43,7 @@ Mesmo contrato do backend Java (HAL com `_links`/`_embedded`, erros em ProblemDe
 | — | `POST /auth/logout` |
 | — | `GET /plans/{id}/overview?month=`: resumo do mês numa resposta (widget do desktop) |
 | — | `/users/me/api-tokens`: tokens pessoais `fin_pat_...` (READ/WRITE), aceitos como Bearer; a resposta traz `X-Token-Scope` |
-| — | `/widget#token=fin_pat_...`: painel compacto para telas de mesa (PhoneBox, tablet), em `frontend/public/widget.html` |
+| — | `/widget#token=fin_pat_...`: dashboard do app para telas de mesa (PhoneBox, tablet), em `frontend/widget.html` e `frontend/src/widget/` |
 
 ## Desenvolvimento
 

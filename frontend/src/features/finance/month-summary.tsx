@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 import { Link } from "@tanstack/react-router"
 import {
   AlertTriangle,
@@ -71,6 +71,7 @@ export function MonthSummary({
   onGoToCurrentMonth,
   onOpenMonthPicker,
   titleRef,
+  compact = false,
 }: {
   panel: SummaryPanel | null
   responsibleFilter: string
@@ -78,6 +79,11 @@ export function MonthSummary({
   onOpenMonthPicker?: () => void
   /** Título do mês: a página mostra o mês fixo no topo quando ele sai da tela. */
   titleRef?: Ref<HTMLHeadingElement>
+  /**
+   * Widget de painel (/widget): sem o link para Evolução (não há rotas) e com "Contas a pagar"
+   * curto, com as próximas contas e o resto atrás de "Ver todas".
+   */
+  compact?: boolean
 }) {
   const data = useMonthSummaryData({ activePeriod: panel?.period ?? null })
 
@@ -182,13 +188,15 @@ export function MonthSummary({
               Voltar ao mês atual
             </button>
           )}
-          <Link
-            to="/evolucao"
-            className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground transition hover:border-primary/40 hover:text-primary"
-          >
-            Evolução
-            <ArrowRight size={13} aria-hidden="true" />
-          </Link>
+          {compact ? null : (
+            <Link
+              to="/evolucao"
+              className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground transition hover:border-primary/40 hover:text-primary"
+            >
+              Evolução
+              <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          )}
         </div>
       </div>
 
@@ -242,8 +250,14 @@ export function MonthSummary({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
+          compact && "sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+        )}
+      >
         <BillsCard
+          compact={compact}
           insights={insights}
           period={panel.period}
           transactions={panel.transactions}
@@ -457,6 +471,8 @@ function ProgressBar({
 type DueItem = { transaction: BillTransaction; overdue: boolean }
 
 const BILLS_LIST_ROWS = 5
+/** No widget compacto: só as próximas; o resto abre em "Ver todas". */
+const BILLS_LIST_ROWS_COMPACT = 3
 
 /**
  * Contas a pagar do mês. No mês atual separa atrasadas (de qualquer mês), as que vencem até
@@ -469,6 +485,7 @@ function BillsCard({
   invoiceBills,
   week,
   weekLoading,
+  compact = false,
 }: {
   insights: MonthInsights
   period: Period
@@ -476,8 +493,10 @@ function BillsCard({
   invoiceBills: BillTransaction[]
   week: WeekDue | null
   weekLoading: boolean
+  compact?: boolean
 }) {
   const { bills } = insights
+  const [expanded, setExpanded] = useState(false)
   const total = bills.paidCount + bills.pendingCount
   const payment = useTransactionPayment(period.planId)
   const invoicePayment = useInvoicePayment(period.planId)
@@ -560,11 +579,11 @@ function BillsCard({
     ]
   }
 
-  const visibleItems = items.slice(0, BILLS_LIST_ROWS)
+  const visibleItems =
+    compact && expanded ? items : items.slice(0, compact ? BILLS_LIST_ROWS_COMPACT : BILLS_LIST_ROWS)
+  const hiddenCount = items.length - visibleItems.length
   const footnote = [
-    items.length > visibleItems.length
-      ? `+${items.length - visibleItems.length} no painel de transações.`
-      : "",
+    hiddenCount > 0 && !compact ? `+${hiddenCount} no painel de transações.` : "",
     overdueFromOtherMonths ? "Atrasadas incluem meses anteriores." : "",
   ]
     .filter(Boolean)
@@ -586,8 +605,14 @@ function BillsCard({
                 <span className="text-muted-foreground">Sem contas com vencimento no mês</span>
               )}
             </p>
-            <p className="font-semibold text-foreground">
-              {total > 0 ? formatPercent(bills.paidRatio) : ""}
+            <p className="shrink-0 font-semibold text-foreground">
+              {total === 0
+                ? ""
+                : compact
+                  ? items.length > 0
+                    ? `Faltam ${formatCurrency(sum(items.map((item) => item.transaction)))}`
+                    : "Tudo pago"
+                  : formatPercent(bills.paidRatio)}
             </p>
           </div>
           <ProgressBar
@@ -597,7 +622,13 @@ function BillsCard({
           />
         </div>
 
-        <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-secondary/40">
+        {/* No compacto, os totais por faixa saem: a linha de cima já diz quanto falta. */}
+        <dl
+          className={cn(
+            "grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-secondary/40",
+            compact && "hidden"
+          )}
+        >
           {stats.map((stat) => (
             <div key={stat.label} className="min-w-0 px-2 py-1.5 sm:px-3">
               <dt className="truncate text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
@@ -634,7 +665,10 @@ function BillsCard({
               {visibleItems.map(({ transaction, overdue }) => (
                 <li
                   key={transaction.id}
-                  className="flex h-12 items-center justify-between gap-3 px-3"
+                  className={cn(
+                    "flex items-center justify-between gap-3 px-3",
+                    compact ? "h-10" : "h-12"
+                  )}
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">
@@ -702,6 +736,16 @@ function BillsCard({
             <p className="line-clamp-2 text-[11px] leading-4 text-muted-foreground">{footnote}</p>
           ) : null
         )}
+        {compact && (hiddenCount > 0 || expanded) ? (
+          <button
+            type="button"
+            data-carousel-no-drag
+            onClick={() => setExpanded((value) => !value)}
+            className="w-full rounded-lg py-1 text-xs font-medium text-primary transition hover:bg-primary/10"
+          >
+            {expanded ? "Mostrar menos" : `Ver todas (+${hiddenCount})`}
+          </button>
+        ) : null}
       </div>
     </SummaryCard>
   )
